@@ -1,0 +1,13 @@
+comp_id,compound,rho_L
+1,Methane,24900.0
+2,Ethane,19500.0
+3,Propane,16900.0
+4,Butane,14600.0
+5,Isobutane,14800.0
+6,Pentane,11800.0
+7,Isopentane,11600.0
+8,Oxygen,31000.0
+9,CO2,25000.0
+10,Nitrogen,28900.0
+11,Hydrogen,35000.0
+12,Heptane,7600.0

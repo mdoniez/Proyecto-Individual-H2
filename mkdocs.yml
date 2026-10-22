@@ -1,0 +1,40 @@
+site_name: Cryoevap.jl
+site_description: "Lightweight Julia tools for modeling evaporation and weathering of cryogenic liquids."
+site_author: "Ignacio-TG"
+
+theme:
+  name: readthedocs
+
+nav:
+  - Why Cryoevap.jl?: why.md
+  - Getting Started: index.md
+  - Explaining Cases: cases.md
+  - Types of Systems: systems.md
+  - Available Presets: presets.md
+  - Architecture:
+      - Overview: architecture.md
+      - Tank: architecture/tank.md
+      - Initialization: architecture/init_tank.md
+      - Mesh: architecture/mesh.md
+      - Thermodynamics: architecture/thermo.md
+      - Model (DAE): architecture/model.md
+      - Automatic Differentiation: architecture/autodiff.md
+      - Plotting: architecture/plots.md
+  - API Reference: api.md
+  - Figures: figures.md
+  - Extending the Code: extending.md
+  - Contributing: contributing.md
+
+markdown_extensions:
+  - admonition
+  - def_list
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences
+  - pymdownx.arithmatex:
+      generic: true
+
+extra_javascript:
+  - https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.js
