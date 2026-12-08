@@ -164,8 +164,8 @@ function amix_PR(thermo::PengRobinson, x::AbstractVector, T, comp_id)
     Kij = thermo.Kij
     
     # Calculate alpha and a_alpha for each component   
-    Tr      = T ./ Tc[comp_id]
-    alpha   = (1.0 .+ m[comp_id] .* (1.0 .- Tr.^0.5)).^2
+    Tr      = max.(T ./ Tc[comp_id], zero(T))
+    alpha   = (1.0 .+ m[comp_id] .* (1.0 .- sqrt.(Tr))).^2
     a_alpha = a[comp_id] .* alpha
     
     # Vectorized calculation of aij matrix
@@ -258,10 +258,17 @@ function phi_PR(thermo::PengRobinson, mix, T)
     z        = z_phase_PR(thermo, mix, T)
 
     # Calculate fugacity coefficients
-    ln_phi = -log(z - Bm) .+ b_comp./b_m_out .* (z - 1) .-
+    diff_z = z - Bm
+    diff_val = diff_z > 0 ? diff_z : eps(Float64)
+    arg_num = z .+ Bm*(1 + sqrt(2))
+    arg_den = z .+ Bm*(1 - sqrt(2))
+    arg2 = arg_num ./ arg_den
+    arg2_val = map(v -> v > 0 ? v : eps(Float64), arg2)
+
+    ln_phi = -log.(diff_val) .+ b_comp./b_m_out .* (z - 1) .-
              a_m./(b_m_out * thermo.R * T * 2 * sqrt(2)) .*
-             (2 * aij * mix.x / a_m .- b_comp./b_m_out) *
-             log((z .+ Bm*(1 + sqrt(2))) ./ (z .+ Bm*(1 - sqrt(2))))
+             (2 * aij * mix.x / a_m .- b_comp./b_m_out) .*
+             log.(arg2_val)
 
     return exp.(ln_phi)
 end
@@ -296,20 +303,21 @@ function dadT(thermo::PengRobinson, mix, T)
 
     # Mixture case
     n = length(x)
-    Tr = T ./ Tc[comp_id]
+    Tr = max.(T ./ Tc[comp_id], zero(T))
 
     # Calculate alpha terms
-    alpha_terms = 1.0 .+ m[comp_id] .* (1.0 .- Tr.^0.5)
+    alpha_terms = 1.0 .+ m[comp_id] .* (1.0 .- sqrt.(Tr))
     g = alpha_terms * alpha_terms'
 
     # Calculate derivative of g with respect to T
+    sT = sqrt(max(T, oftype(T, 1e-12)))   # guard: solver trial states may have T <= 0
     dg = zeros(promote_type(eltype(x), typeof(T)), n, n)
     for i in 1:n
         for j in 1:n
-            dg[i,j] = -m[comp_id[j]] / (2*sqrt(T)*sqrt(Tc[comp_id[j]])) - 
-                      m[comp_id[i]] / (2*sqrt(T)*sqrt(Tc[comp_id[i]])) + 
-                      m[comp_id[i]] * m[comp_id[j]] * (-1/(2*sqrt(T)*sqrt(Tc[comp_id[j]])) - 
-                      1/(2*sqrt(T)*sqrt(Tc[comp_id[i]])) + 1/sqrt(Tc[comp_id[i]]*Tc[comp_id[j]]))
+            dg[i,j] = -m[comp_id[j]] / (2*sT*sqrt(Tc[comp_id[j]])) - 
+                      m[comp_id[i]] / (2*sT*sqrt(Tc[comp_id[i]])) + 
+                      m[comp_id[i]] * m[comp_id[j]] * (-1/(2*sT*sqrt(Tc[comp_id[j]])) - 
+                      1/(2*sT*sqrt(Tc[comp_id[i]])) + 1/sqrt(Tc[comp_id[i]]*Tc[comp_id[j]]))
         end
     end
     

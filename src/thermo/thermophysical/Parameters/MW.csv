@@ -1,6 +1,6 @@
 comp_id,compound,MW
 1,Methane,16.043
-2,Ethane,30.070
+2,Ethane,30.07
 3,Propane,44.097
 4,Butane,58.124
 5,Isobutane,58.124
@@ -11,3 +11,5 @@ comp_id,compound,MW
 10,Nitrogen,28.013
 11,Hydrogen,2.016
 12,Heptane,100.2019
+13,para-H2,2.016
+14,ortho-H2,2.016

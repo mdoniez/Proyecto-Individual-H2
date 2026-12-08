@@ -195,3 +195,24 @@ function set_heat_transfer_params!(tank::Tank{Tt}, U_L, U_V, U_bot, U_roof, eta,
     end
     return rebuild_tank(tank, T; U_L = U_L, U_V = U_V, U_bot = U_bot, U_roof = U_roof, eta = eta, Q_slab = Q_slab)
 end
+
+"""
+# Set ortho-para conversion kinetic and thermodynamic parameters for the tank.
+------
+# Inputs
+- `tank::Tank`: The tank object to set parameters for.
+- `k_op`: Reaction rate constant in s⁻¹ (e.g. 3.2e-6).
+- `dH_op::Float64`: Heat of conversion in J/mol (default: 1417.16).
+------
+# Return
+- The tank (promoted if k_op is dual).
+"""
+function set_ortho_para_params!(tank::Tank{Tt}, k_op, dH_op::Float64 = 1417.16) where {Tt}
+    T = promote_type(Tt, typeof(k_op))
+    if T == Tt
+        tank.k_op = k_op
+        tank.dH_op = dH_op
+        return tank
+    end
+    return rebuild_tank(tank, T; k_op = k_op, dH_op = dH_op)
+end

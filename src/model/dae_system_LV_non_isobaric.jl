@@ -1,4 +1,21 @@
 """
+Equilibrium correlations for ortho-para hydrogen (Meagher 2009 / Jiao et al. 2024).
+Valid range: 15 K to 280 K.
+"""
+function x_para_eq(T)
+    Tc = max(T, one(T))   # guard against out-of-domain trial states in the solver
+    return 0.1 / (exp(-175.0 / Tc) + 0.1) - 7.06e-9 * Tc^3 + 3.42e-6 * Tc^2 - 6.2e-5 * Tc - 0.00227
+end
+x_ortho_eq(T) = 1.0 - x_para_eq(T)
+
+"""
+True when the liquid phase is a para/ortho-hydrogen mixture: two spin isomers with identical
+thermophysical parameters, hence a pseudo-pure fluid (K_i = 1, y = x, T_sat from Antoine).
+"""
+is_isomer_mixture(tank) = length(tank.comp_names) == 2 &&
+    all(n -> n in ("para-H2", "ortho-H2"), tank.comp_names)
+
+"""
 DAE system for liquid-vapour tank with non-isobaric operation.
 """
 function dae_nonisobaric(residual, du, u, p, t)
@@ -45,7 +62,9 @@ function dae_nonisobaric(residual, du, u, p, t)
     rho_V_calc = Mixture.rho_avg(tank.vapour_phase)
 
     # Partition coefficient
-    K = Mixture.phi(tank.liquid_phase) ./ Mixture.phi(tank.vapour_phase)
+    # (isomer mixtures are pseudo-pure: K = 1, no EOS flash needed)
+    isomers = n_components == 2 && is_isomer_mixture(tank)
+    K = isomers ? one.(x) : Mixture.phi(tank.liquid_phase) ./ Mixture.phi(tank.vapour_phase)
     
     # Vaporization heat
     dHvap = Mixture.h_sat(tank.vapour_phase) - Mixture.h_sat(tank.liquid_phase)
@@ -107,11 +126,25 @@ function dae_nonisobaric(residual, du, u, p, t)
         residual[6 + 2*n_components]  = 1 - sum(y)
 
         # Liquid phase
-        residual[7 : 6 + n_components] .=  (rho_L*dV_L + V_L*drho_L) .* x .+ rho_L*V_L.*dx .+ (rho_V*dV_V + V_V*drho_V).* y .+ rho_V*V_V.*dy
+        # No `k_op != 0` guard: it would hide the dual part of k_op at k_op = 0 (dP/dk_op).
+        # With k_op = 0 the term is exactly zero, so the base case is reproduced.
+        if n_components == 2
+            T_L_avg = Mixture.T_avg(tank.liquid_phase)
+            r_conv  = tank.k_op * rho_L * (x[2] - x_ortho_eq(T_L_avg))
+            R_rxn   = [r_conv, -r_conv]
+            residual[7 : 6 + n_components] .= (rho_L*dV_L + V_L*drho_L) .* x .+ rho_L*V_L.*dx .+ (rho_V*dV_V + V_V*drho_V).* y .+ rho_V*V_V.*dy .- R_rxn .* V_L
+        else
+            residual[7 : 6 + n_components] .= (rho_L*dV_L + V_L*drho_L) .* x .+ rho_L*V_L.*dx .+ (rho_V*dV_V + V_V*drho_V).* y .+ rho_V*V_V.*dy
+        end
         residual[6 + n_components]      = 1 - sum(x)
 
         # T_L[end]: saturation temperature must satisfy equilibrium at pressure P
-        residual[6 + 2*n_components + n_z_L] = sum(y - K .* x)
+        if isomers
+            # Pseudo-pure closure, identical to the pure-hydrogen case (Antoine at P)
+            residual[6 + 2*n_components + n_z_L] = T_L_vec[end] - sum(x[i] * antoine(tank.antoine_params[i], P) for i in 1:n_components)
+        else
+            residual[6 + 2*n_components + n_z_L] = sum(y - K .* x)
+        end
     end
 
     return nothing

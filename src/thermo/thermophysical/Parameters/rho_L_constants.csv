@@ -11,3 +11,5 @@ comp_id,compound,rho_L
 10,Nitrogen,28900.0
 11,Hydrogen,35000.0
 12,Heptane,7600.0
+13,para-H2,35000.0
+14,ortho-H2,35000.0

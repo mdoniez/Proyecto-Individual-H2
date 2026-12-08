@@ -36,7 +36,7 @@ include("tank/Tank_module.jl")
 export Tank, solve_tank_dae!
 
 include("tank/Init_Tank_module.jl")
-export init_tank, set_simulation_properties!, set_heat_transfer_params!
+export init_tank, set_simulation_properties!, set_heat_transfer_params!, set_ortho_para_params!
 
 include("model/Q_utilities.jl")
 export Q_VLI

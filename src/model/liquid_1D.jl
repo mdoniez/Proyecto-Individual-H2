@@ -48,6 +48,17 @@ function liquid_model_1D(T_liq, dz_dt, tank::Tank)
             tank.U_bot * A_T * (T_air - T_local[1]) / V_L : 
             0.0
 
+    # Volumetric heat generation from ortho-para conversion
+    # (no `k_op != 0` guard, so dual parts of k_op survive at k_op = 0; the term is exactly 0 then)
+    q_rxn = if length(tank.liquid_phase.comp_ids) == 2
+        T_L_avg = Mixture.T_avg(tank.liquid_phase)
+        x_ortho = tank.liquid_phase.x[2]
+        r_conv  = tank.k_op * rho_L_avg * (x_ortho - x_ortho_eq(T_L_avg))
+        r_conv * tank.dH_op
+    else
+        zero(TT)
+    end
+
     # Internal nodes
     @inbounds for i in 2:n-1
         D1 = @view tank.mesh_L.D1[i, :]
@@ -63,7 +74,7 @@ function liquid_model_1D(T_liq, dz_dt, tank::Tank)
         diffT  = T_local[i] - T_local[end]
         S_b[i] = diffT > 0 ? alpha_neq * diffT : 0.0
 
-        dT[i] = dT_dz * dz_dt + alpha * d2T_dz2 + (alpha / k_L) * (S_wall[i] + S_bot - S_b[i])
+        dT[i] = dT_dz * dz_dt + alpha * d2T_dz2 + (alpha / k_L) * (S_wall[i] + S_bot - S_b[i] + q_rxn)
     end
 
     # Boundary condition at the interface (top of the liquid domain)

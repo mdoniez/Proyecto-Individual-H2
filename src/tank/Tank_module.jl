@@ -53,6 +53,10 @@ makes a full `solve_tank_dae!` differentiable with respect to those parameters.
     liquid_dae ::Union{Function, Nothing} = nothing  # Liquid phase temperature model
     dae_system ::Union{Function, Nothing} = nothing  # Combined DAE residual
 
+    # Ortho-para conversion
+    k_op  ::T       = 0.0
+    dH_op ::Float64 = 1417.16
+
     # Solution
     sol    = nothing  # Solution of the DAE system
     sol_d  = nothing  # Derivative of the solution
@@ -61,7 +65,7 @@ makes a full `solve_tank_dae!` differentiable with respect to those parameters.
 end
 
 # Differentiable parameters and the scalar type carrying them
-const PARAM_FIELDS = (:U_L, :U_V, :U_bot, :U_roof, :Q_slab, :eta, :T_air)
+const PARAM_FIELDS = (:U_L, :U_V, :U_bot, :U_roof, :Q_slab, :eta, :T_air, :k_op)
 paramtype(::Tank{T}) where {T} = T
 
 """
@@ -130,6 +134,12 @@ function initial_conditions_mix(tank::Tank)
         return Kvec, y_out
     end
 
+    # Para/ortho isomer mixtures are pseudo-pure: the bubble point is the Antoine
+    # saturation temperature at P0 and y = x. This must match the algebraic closure used
+    # in `dae_nonisobaric`, otherwise the initial state is inconsistent (the solver runs
+    # with `initializealg = NoInit`).
+    isomers = is_isomer_mixture(tank)
+
     # Bubble point residual
     last_y = Ref{Vector{Float64}}(copy(xL))
     F(T) = begin
@@ -138,21 +148,26 @@ function initial_conditions_mix(tank::Tank)
         sum(xL .* Kvec) - 1.0
     end
 
-    # Seed and bracket
-    Tseed = T_L_orig[end]
-    Tlo, Thi = Tseed - 10.0, Tseed + 10.0
-    flo, fhi = F(Tlo), F(Thi)
-    for _ in 1:6
-        if isfinite(flo) && isfinite(fhi) && sign(flo) != sign(fhi); 
-            break
-        end
-        Tlo -= 10.0; Thi += 10.0
+    if isomers
+        Tstar = sum(xL[i] * antoine(tank.antoine_params[i], P0) for i in 1:n)
+        yV    = copy(xL)
+    else
+        # Seed and bracket
+        Tseed = T_L_orig[end]
+        Tlo, Thi = Tseed - 10.0, Tseed + 10.0
         flo, fhi = F(Tlo), F(Thi)
-    end
+        for _ in 1:6
+            if isfinite(flo) && isfinite(fhi) && sign(flo) != sign(fhi); 
+                break
+            end
+            Tlo -= 10.0; Thi += 10.0
+            flo, fhi = F(Tlo), F(Thi)
+        end
 
-    # Solve for bubble point temperature
-    Tstar = find_zero(F, (Tlo, Thi), Brent(); xtol=1e-8, maxevals=200)
-    yV    = last_y[]
+        # Solve for bubble point temperature
+        Tstar = find_zero(F, (Tlo, Thi), Brent(); xtol=1e-8, maxevals=200)
+        yV    = last_y[]
+    end
     
     if mean(T_V_orig) == T_V_orig # Uniform
         T_V_upd = fill(Tstar, tank.mesh_V.n_z)
