@@ -2,7 +2,7 @@ import ForwardDiff: derivative
 import Statistics: mean
 
 # Parameters that can be differentiated against
-const _SENS_PARAMS = (:U_L, :U_V, :U_bot, :U_roof, :eta)
+const _SENS_PARAMS = (:U_L, :U_V, :U_bot, :U_roof, :eta, :k_op)
 
 # Validate a parameter name (string or symbol) and return it as a Symbol
 function _param_symbol(param)
