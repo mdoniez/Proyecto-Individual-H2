@@ -1,6 +1,14 @@
 """
-Equilibrium correlations for ortho-para hydrogen (Meagher 2009 / Jiao et al. 2024).
-Valid range: 15 K to 280 K.
+    x_para_eq(T)
+
+Equilibrium para-hydrogen mole fraction correlation (Meagher 2009 / Jiao et al. 2024).
+Valid temperature range: 15 K to 280 K.
+------
+# Inputs
+- `T::Real`: Absolute liquid temperature in Kelvin [K] (compatible with `ForwardDiff.Dual`).
+------
+# Return
+- `x_para_eq`: Equilibrium mole fraction of para-H2 [mol/mol, dimensionless].
 """
 function x_para_eq(T)
     Tc = max(T, one(T))   # guard against out-of-domain trial states in the solver
